@@ -110,13 +110,25 @@ function giornoData(value){
 }
 function leggiTicket(value){
   const text=String(value??'').trim();
-  const match=text.match(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4})(?:(?:T|\s+)(\d{1,2}:\d{2}(?::\d{2})?))?\b/);
-  if(!match)return {apertura:'',problema:text};
-  const raw=match[0],parts=raw.match(/^(\d{1,2})[.\-](\d{1,2})[.\-](\d{4})/);
-  const apertura=parts?raw.replace(parts[0],`${parts[1]}/${parts[2]}/${parts[3]}`):raw;
-  if(giornoData(apertura)===null)return {apertura:'',problema:text};
-  const problema=(text.slice(0,match.index)+' '+text.slice(match.index+raw.length)).trim().replace(/^[\s:;|\-–—]+|[\s:;|\-–—]+$/g,'');
-  return {apertura,problema};
+  const months={gen:1,gennaio:1,feb:2,febbraio:2,mar:3,marzo:3,apr:4,aprile:4,mag:5,maggio:5,giu:6,giugno:6,lug:7,luglio:7,ago:8,agosto:8,set:9,sett:9,settembre:9,ott:10,ottobre:10,nov:11,novembre:11,dic:12,dicembre:12};
+  const pattern=/\b(?:\d{4}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{1,2}|\d{1,2}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*(?:\d{4}|\d{2})|\d{1,2}\s+\d{1,2}\s+(?:\d{4}|\d{2})|\d{1,2}[\s\-]+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|gen|feb|mar|apr|mag|giu|lug|ago|sett|set|ott|nov|dic)\.?[\s\-]+(?:\d{4}|\d{2}))(?:\b|(?=T\d))(?:(?:T|\s+(?:(?:alle|ore)\s+)?)(\d{1,2})[:.](\d{2})(?::(\d{2}))?(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?/gi;
+  for(const match of text.matchAll(pattern)){
+    const raw=match[0],datePart=raw.replace(/(?:T|\s+(?:(?:alle|ore)\s+)?)\d{1,2}[:.]\d{2}.*$/i,'');
+    const tokens=datePart.toLowerCase().replace(/\./g,' ').split(/[\s/\-]+/).filter(Boolean);
+    let d,m,y;
+    if(tokens[0].length===4){[y,m,d]=tokens.map(Number);}
+    else {d=+tokens[0];m=months[tokens[1]]||+tokens[1];y=+tokens[2];if(tokens[2]?.length===2)y+=2000;}
+    const pad=n=>String(n).padStart(2,'0');
+    let apertura=`${pad(d)}/${pad(m)}/${y}`;
+    if(giornoData(apertura)===null)continue;
+    if(match[1]!==undefined){
+      if(+match[1]>23||+match[2]>59||+(match[3]||0)>59)continue;
+      apertura+=` ${pad(+match[1])}:${match[2]}:${match[3]||'00'}`;
+    }
+    const problema=(text.slice(0,match.index)+' '+text.slice(match.index+raw.length)).trim().replace(/^[\s:;|\-–—]+|[\s:;|\-–—]+$/g,'');
+    return {apertura,problema};
+  }
+  return {apertura:'',problema:text};
 }
 function scadenzaCorrettiva(apertura){
   apertura=leggiTicket(apertura).apertura;
